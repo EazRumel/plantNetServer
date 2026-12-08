@@ -287,8 +287,7 @@ async function run() {
           localField:"plantId",
           foreignField:"_id",
           as:"plants"
-        },
-        
+        },  
       }
       ,
       {
@@ -300,7 +299,6 @@ async function run() {
           category:"$plants.category",
           image:"$plants.image"
         },
-        
       },
       {
         $project:{
@@ -352,7 +350,7 @@ async function run() {
         value: "$count"
       }
     }
-  ]).toArray();
+]).toArray();
 
   res.send(categoryStats);
 });
@@ -400,8 +398,70 @@ async function run() {
   },
 });
     res.send({clientSecret:client_secret});
-  })
+})
 
+
+app.post("/create-cart-payment-intent", verifyToken, async (req, res) => {
+  try {
+    const email = req.decoded.email;
+
+    // Get all cart items of the logged-in user
+    const cartItems = await cartCollection.find({ email }).toArray();
+
+    if (cartItems.length === 0) {
+      return res.status(400).send({
+        message: "Your cart is empty",
+      });
+    }
+
+    let totalPrice = 0;
+
+    // Calculate the total price of all cart items
+    for (const item of cartItems) {
+      const plant = await plantsCollection.findOne({
+        _id: new ObjectId(item.cartId),
+      });
+
+      if (!plant) {
+        return res.status(404).send({
+          message: `${item.name} is no longer available`,
+        });
+      }
+
+      // Check available stock
+      if (item.quantity > plant.quantity) {
+        return res.status(400).send({
+          message: `Insufficient stock for ${plant.name}`,
+        });
+      }
+
+      totalPrice += plant.price * item.quantity;
+    }
+
+    // Convert dollars into cents
+    const amount = Math.round(totalPrice * 100);
+
+    // Create Stripe PaymentIntent
+    const paymentIntent = await stripe.paymentIntents.create({
+      amount,
+      currency: "usd",
+      automatic_payment_methods: {
+        enabled: true,
+      },
+    });
+
+    res.send({
+      clientSecret: paymentIntent.client_secret,
+    });
+
+  } catch (error) {
+    console.error(error);
+
+    res.status(500).send({
+      message: "Failed to create payment intent",
+    });
+  }
+});
 
   // app.get("/seller-order/:email",async(req,res)=>{
 
@@ -607,11 +667,69 @@ app.patch("/users/role/:email",verifyToken,verifyAdmin,async(req,res)=>{
 
   //cart related apis
 
-  app.post("/carts",verifyToken,async(req,res)=>{
+  // app.post("/carts",verifyToken,async(req,res)=>{
+  //   const cartItem = req.body;
+  //   const result = await cartCollection.insertOne(cartItem);
+  //   res.send(result);
+  // })
+
+
+  app.post("/carts", verifyToken, async (req, res) => {
+  try {
     const cartItem = req.body;
-    const result = await cartCollection.insertOne(cartItem);
+
+    console.log("Cart item:", cartItem);
+    console.log("Decoded token:", req.decoded);
+
+    const email = req.user.email;
+
+    if (!email) {
+      return res.status(401).send({
+        message: "User email not found in token",
+      });
+    }
+
+    if (!cartItem.cartId || !Number.isInteger(Number(cartItem.quantity)) || Number(cartItem.quantity) < 1) {
+      return res.status(400).send({
+        message: "Invalid cart item or quantity",
+      });
+    }
+
+    const query = {
+      email,
+      cartId: cartItem.cartId,
+    };
+
+    const existingItem = await cartCollection.findOne(query);
+
+    if (existingItem) {
+      const result = await cartCollection.updateOne(query, {
+        $inc: {
+          quantity: Number(cartItem.quantity),
+        },
+      });
+
+      return res.send(result);
+    }
+
+    const newItem = {
+      ...cartItem,
+      email,
+      quantity: Number(cartItem.quantity),
+    };
+
+    const result = await cartCollection.insertOne(newItem);
+
     res.send(result);
-  })
+  } catch (error) {
+    console.error("POST /carts ERROR:", error);
+
+    res.status(500).send({
+      message: "Failed to add item to cart",
+      error: error.message,
+    });
+  }
+});
 
  
   app.get("/carts",verifyToken,async(req,res)=>{
