@@ -378,7 +378,7 @@ async function run() {
     res.send({totalUser,totalPlants,...orderDetails[0]});
   })
   
-  //create payment intent
+  //create payment intent (for a single item)
 
   app.post("/create-payment-intent",async(req,res)=>{
     const {plantId,quantity} = req.body;
@@ -401,9 +401,11 @@ async function run() {
 })
 
 
+// cart payment for multiple item
+
 app.post("/create-cart-payment-intent", verifyToken, async (req, res) => {
   try {
-    const email = req.decoded.email;
+    const email = req.user.email;
 
     // Get all cart items of the logged-in user
     const cartItems = await cartCollection.find({ email }).toArray();
@@ -679,7 +681,7 @@ app.patch("/users/role/:email",verifyToken,verifyAdmin,async(req,res)=>{
     const cartItem = req.body;
 
     console.log("Cart item:", cartItem);
-    console.log("Decoded token:", req.decoded);
+    // console.log("Decoded token:", req.decoded);
 
     const email = req.user.email;
 
