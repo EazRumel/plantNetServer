@@ -764,6 +764,19 @@ app.patch("/users/role/:email",verifyToken,verifyAdmin,async(req,res)=>{
     res.send(result);
   })
 
+  app.delete("/carts", verifyToken, async (req, res) => {
+  try {
+    const result = await cartCollection.deleteMany({
+      email: req.user.email,
+    });
+
+    res.send(result);
+  } catch (error) {
+    console.error("Failed to clear cart:", error);
+    res.status(500).send({ message: "Failed to clear cart" });
+}
+});
+
   //payment intent api
 
   
