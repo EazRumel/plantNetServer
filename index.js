@@ -16,10 +16,11 @@ const port = process.env.PORT || 3000;
 
 //middlewares 
 app.use(cors({
-  origin:[
-    "http://localhost:5173"
+  origin: [
+    "http://localhost:5173",
+    "https://tree-planet-d253c.web.app"
   ],
-  credentials:true
+  credentials: true
 }));
 app.use(express.json());
 app.use(cookieParser());
@@ -84,50 +85,96 @@ async function run() {
    //jwt related api
 
 
-   app.post("/jwt",(req,res)=>{
-     const user = req.body;
-     const token = jwt.sign(user,process.env.JWT_TOKEN,{expiresIn:"1h"})
-     res.cookie("token",token,{
-      httpOnly:true,
-      secure:false,
-      sameSite:"lax"
-     })
-     .send({success:true});
-   })
+// app.post("/jwt",(req,res)=>{
+//      const user = req.body;
+//      const token = jwt.sign(user,process.env.JWT_TOKEN,{expiresIn:"1h"})
+//      res.cookie("token",token,{
+//       httpOnly:true,
+//       secure:true,
+//       sameSite:"none"
+//      })
+//      .send({success:true});
+//    })
 
-   app.post("/logOutJwt",async(req,res)=>{
+    
+
+  //  const verifyToken =(req,res,next)=>{
+
+  //      const token = req?.cookies?.token;
+  //      console.log("to check the cookies if it exists or not",req.cookies)
+  //     if(!token){
+  //       res.status(401).send({message:"Unauthorized Access"})
+  //     }
+  //     jwt.verify(token,process.env.JWT_TOKEN,(error,decoded)=>
+
+  //     {
+  //        if(error){
+  //         return res.status(401).send({message:"Unauthorized Access"})
+  //        }
+  //         req.user = decoded;
+  //         next();
+  //     }
+  //   )}
+   
+
+app.post("/jwt", (req, res) => {
+  const email = req.body?.email;
+  if (!email) return res.status(400).send({ message: "email required" });
+  const token = jwt.sign({ email }, process.env.JWT_TOKEN, { expiresIn: "1h" });
+  res.send({ token });
+});
+
+app.post("/logOutJwt",async(req,res)=>{
       res.clearCookie("token",{
         httpOnly:true,
-        secure:false,
-        sameSite:"lax"
-
+        secure:true,
+        sameSite:"none"
       })
       .send({success:true})
-   })
+   }) 
 
-   const verifyToken =(req,res,next)=>{
+// const verifyToken = (req, res, next) => {
+//   const authHeader = req.headers.authorization;
+//   if (!authHeader?.startsWith("Bearer ")) {
+//     return res.status(401).send({ message: "Unauthorized Access" });
+//   }
+//   const token = authHeader.split(" ")[1];
+//   jwt.verify(token, process.env.JWT_TOKEN, (error, decoded) => {
+//     if (error) {
+//       console.log("JWT error:", error.message);
+//       return res.status(401).send({ message: "Unauthorized Access" });
+//     }
+//     req.user = decoded;
+//     next();
+//   });
+// };
 
-       const token = req?.cookies?.token;
-      //  console.log("to check the cookies if it exists or not",req.cookies)
-      if(!token){
-        res.status(401).send({message:"Unauthorized Access"})
-      }
-      jwt.verify(token,process.env.JWT_TOKEN,(error,decoded)=>
+const verifyToken = (req, res, next) => {
+  const authHeader = req.headers.authorization;
+  console.log("AUTH HEADER:", authHeader ? authHeader.slice(0, 20) + "..." : "MISSING");
+  if (!authHeader?.startsWith("Bearer ")) {
+    return res.status(401).send({ message: "Unauthorized Access" });
+  }
+  const token = authHeader.split(" ")[1];
+  jwt.verify(token, process.env.JWT_TOKEN, (error, decoded) => {
+    if (error) {
+      console.log("JWT error:", error.message);
+      return res.status(401).send({ message: "Unauthorized Access" });
+    }
+    req.user = decoded;
+    next();
+  });
+};
 
-      {
-         if(error){
-          return res.status(401).send({message:"Unauthorized Access"})
-         }
-          req.user = decoded;
-          next();
-      }
-    )}
+
+
+
 
 
     //verify admin middleware
 
     const verifyAdmin =async(req,res,next)=>{
-      // console.log("verify from verify token",req.user.email);
+      //console.log("verify from verify token",req.user.email);
       const email = req?.user?.email;
       const query = {email:email};
       const data = await userCollection.findOne(query);
@@ -160,9 +207,9 @@ async function run() {
 
   app.get("/plants/seller",verifyToken,verifySeller,async(req,res)=>{
       const email = req.user.email;
-      console.log("EmAIL: ",email)
+      //console.log("EmAIL: ",email)
       const query = {"seller.email":email}
-      console.log("From Seller",query);
+      //console.log("From Seller",query);
       const result = await plantsCollection.find(query).toArray();
       res.send(result);
    })
@@ -242,7 +289,7 @@ async function run() {
     }
     const result = await plantsCollection.updateOne(filter,updatedDoc)
     res.send(result)
-    // console.log("Id is: ",id)
+     //console.log("Id is: ",id)
   })
 
 
@@ -469,7 +516,7 @@ app.post("/create-cart-payment-intent", verifyToken, async (req, res) => {
 
   //     const email = req.params.email;
   //     const query = {seller:email};
-  //     console.log(query)
+  //     //console.log(query)
   //     const result = await orderCollection.aggregate([
   //       {
   //         $match:query
@@ -502,7 +549,7 @@ app.post("/create-cart-payment-intent", verifyToken, async (req, res) => {
   //       }
   //     ]).toArray();
   //     res.send(result)
-  //     console.log("Result is: ",result)
+  //     //console.log("Result is: ",result)
   // })
 
   
@@ -560,7 +607,7 @@ app.post("/create-cart-payment-intent", verifyToken, async (req, res) => {
       }
     ]).toArray();
     res.send(result)
-    console.log("From server side: ",result)
+    //console.log("From server side: ",result)
   })
   
   app.get("/reviews",async(req,res)=>{
@@ -606,7 +653,7 @@ app.get("/all-users/:email",verifyToken,verifyAdmin,async(req,res)=>{
   const query = {email : {$ne:email}} //$ne = not equal to
  const result = await userCollection.find(query).toArray();
  res.send(result);
-//  console.log(result)
+ //console.log(result)
 })
 
 
@@ -646,7 +693,7 @@ app.patch("/users/role/:email",verifyToken,verifyAdmin,async(req,res)=>{
       },
     }
     const result = await userCollection.updateOne(query,updateDoc)
-    console.log(result);
+    //console.log(result);
     res.send(result);
   })
 
@@ -680,8 +727,8 @@ app.patch("/users/role/:email",verifyToken,verifyAdmin,async(req,res)=>{
   try {
     const cartItem = req.body;
 
-    console.log("Cart item:", cartItem);
-    // console.log("Decoded token:", req.decoded);
+    //console.log("Cart item:", cartItem);
+   //console.log("Decoded token:", req.decoded);
 
     const email = req.user.email;
 
@@ -724,7 +771,7 @@ app.patch("/users/role/:email",verifyToken,verifyAdmin,async(req,res)=>{
 
     res.send(result);
   } catch (error) {
-    console.error("POST /carts ERROR:", error);
+    //console.error("POST /carts ERROR:", error);
 
     res.status(500).send({
       message: "Failed to add item to cart",
@@ -772,7 +819,7 @@ app.patch("/users/role/:email",verifyToken,verifyAdmin,async(req,res)=>{
 
     res.send(result);
   } catch (error) {
-    console.error("Failed to clear cart:", error);
+    //console.error("Failed to clear cart:", error);
     res.status(500).send({ message: "Failed to clear cart" });
 }
 });
@@ -782,8 +829,8 @@ app.patch("/users/role/:email",verifyToken,verifyAdmin,async(req,res)=>{
   
 
 
-await client.db("admin").command({ ping: 1 });
-    console.log("Pinged your deployment. You successfully connected to MongoDB!");
+// await client.db("admin").command({ ping: 1 });
+    //console.log("Pinged your deployment. You successfully connected to MongoDB!");
 
 
 
@@ -807,5 +854,5 @@ app.get("/",(req,res)=>{
 })
 
 app.listen(port,()=>{
-  console.log(`Plant Net is running on ${port}`)
+  //console.log(`Plant Net is running on ${port}`)
 })
