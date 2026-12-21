@@ -127,8 +127,8 @@ app.post("/jwt", (req, res) => {
 app.post("/logOutJwt",async(req,res)=>{
       res.clearCookie("token",{
         httpOnly:true,
-        secure:true,
-        sameSite:"none"
+        secure:false,
+        sameSite:"lax"
       })
       .send({success:true})
    }) 
@@ -164,7 +164,7 @@ const verifyToken = (req, res, next) => {
     req.user = decoded;
     next();
   });
-};
+}; 
 
 
 
@@ -712,6 +712,14 @@ app.patch("/users/role/:email",verifyToken,verifyAdmin,async(req,res)=>{
     const query = {email}
     const result = await userCollection.findOne(query)
     res.send({role:result?.role})
+  })
+
+  app.delete("/users/:id",async(req,res)=>{
+    const id = req.params.id;
+    const query = {_id:new ObjectId(id)};
+    const result = await userCollection.deleteOne(query);
+
+    res.send(result);
   })
 
   //cart related apis
