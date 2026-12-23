@@ -74,7 +74,7 @@ async function run() {
 
    const cartCollection = client.db("treePlanet").collection("carts");
 
-  //  const paymentCollection = client.db("treePlanet").collection("payment");
+   const paymentCollection = client.db("treePlanet").collection("payments");
 
  
 
@@ -833,6 +833,39 @@ app.patch("/users/role/:email",verifyToken,verifyAdmin,async(req,res)=>{
 });
 
   //payment intent api
+
+
+    app.post("/payments", async (req, res) => {
+      const payment = req.body;
+      const paymentResult = await paymentCollection.insertOne(payment)
+      console.log(payment)
+
+      const query = {
+        _id: {
+          $in: payment.cartId.map(id => new ObjectId(id))
+        }
+      }
+      // console.log("Payments",paymentResult)
+      const deleteResult = await cartCollection.deleteMany(query)
+      res.send({ paymentResult, deleteResult })
+    })
+
+
+  app.get("/payments/:email",verifyToken,async(req,res)=>{
+    const query = {email:req.params.email};
+    console.log("Query is: ",query)
+    // console.log("Decoder: ",req.decoded.email)
+    // if(req.params.email!==req.decoded.email){
+    //   return res.status(403).send({message:"Forbidden Access"});
+    // }
+    const result = await paymentCollection.find(query).toArray();
+    res.send(result);
+  });
+
+  app.get("/payments",async(req,res)=>{
+    const result = await paymentCollection.find().toArray()
+    res.send(result)
+  })
 
   
 
