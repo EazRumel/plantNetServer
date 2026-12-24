@@ -836,18 +836,18 @@ app.patch("/users/role/:email",verifyToken,verifyAdmin,async(req,res)=>{
 
 
     app.post("/payments", async (req, res) => {
-      const payment = req.body;
-      const paymentResult = await paymentCollection.insertOne(payment)
-      console.log(payment)
+      const paymentData = req.body;
+      const paymentResult = await paymentCollection.insertOne(paymentData)
+      console.log(paymentData)
 
-      const query = {
-        _id: {
-          $in: payment.cartId.map(id => new ObjectId(id))
-        }
-      }
+      // const query = {
+      //   _id: {
+      //     $in: payment.cartId.map(id => new ObjectId(id))
+      //   }
+      // }
       // console.log("Payments",paymentResult)
-      const deleteResult = await cartCollection.deleteMany(query)
-      res.send({ paymentResult, deleteResult })
+      // const deleteResult = await cartCollection.deleteMany(query)
+      res.send({ paymentResult })
     })
 
 
